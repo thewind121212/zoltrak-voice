@@ -78,3 +78,36 @@ export async function speak(o: SpeakOptions): Promise<SpeakResult> {
   }
   return { ttfa, wall: (performance.now() - t0) / 1000, audioSeconds: samples / SAMPLE_RATE, frames };
 }
+
+/** Playback is over only when the stream has closed AND every scheduled chunk has ended.
+ *  A chunk can end before the next one arrives (engine busy), which is not the end. */
+export class PlaybackEnd {
+  private live = 0;
+  private done = false;
+  private fired = false;
+  private onEnd: () => void;
+
+  constructor(onEnd: () => void) {
+    this.onEnd = onEnd;
+  }
+
+  add(src: { onended: unknown }): void {
+    this.live++;
+    src.onended = () => {
+      this.live--;
+      this.check();
+    };
+  }
+
+  finish(): void {
+    this.done = true;
+    this.check();
+  }
+
+  private check() {
+    if (this.done && this.live === 0 && !this.fired) {
+      this.fired = true;
+      this.onEnd();
+    }
+  }
+}

@@ -20,7 +20,7 @@ import Icon from "./Icon.astro";
 
 <script>
   import { loadVoices, type Voice } from "../scripts/voices.ts";
-  import { SpeechError, speak } from "../scripts/player.ts";
+  import { PlaybackEnd, SpeechError, speak } from "../scripts/player.ts";
 
   const root = document.getElementById("voices")!;
   const groups = root.querySelector<HTMLElement>("[data-groups]")!;
@@ -34,6 +34,7 @@ import Icon from "./Icon.astro";
     if (!playing) return;
     playing.ctl.abort();
     for (const s of playing.srcs) {
+      s.onended = null;
       try {
         s.stop();
       } catch {
@@ -58,6 +59,9 @@ import Icon from "./Icon.astro";
     btn.setAttribute("aria-label", `Dừng giọng ${v.name}`);
     btn.closest(".card")?.setAttribute("data-playing", "");
     status.textContent = "";
+    const end = new PlaybackEnd(() => {
+      if (playing === me) stop();
+    });
     try {
       await speak({
         text: `Xin chào, mình là ${v.name}. Rất vui được đọc cho bạn nghe.`,
@@ -67,11 +71,10 @@ import Icon from "./Icon.astro";
         out: ctx.destination,
         onSource: (s) => {
           me.srcs.push(s);
-          s.onended = () => {
-            if (playing === me && s === me.srcs.at(-1) && !me.ctl.signal.aborted) stop();
-          };
+          end.add(s);
         },
       });
+      end.finish();
     } catch (e) {
       if (me.ctl.signal.aborted) return;
       if (e instanceof SpeechError && e.status === 429) status.textContent = `Đang bận đủ 4 luồng, thử lại sau ${e.retryAfter ?? 5} giây.`;

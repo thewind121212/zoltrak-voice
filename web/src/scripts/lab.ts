@@ -1,5 +1,5 @@
 import { encodeWav } from "./pcm.ts";
-import { SAMPLE_RATE, SpeechError, speak, type SpeakResult } from "./player.ts";
+import { PlaybackEnd, SAMPLE_RATE, SpeechError, speak, type SpeakResult } from "./player.ts";
 import { loadVoices, type Voice } from "./voices.ts";
 import { MAX_STREAMS } from "./capacity.ts";
 
@@ -178,20 +178,6 @@ export function mountLab(root: HTMLElement): void {
     stopWave();
   }
 
-  function track(src: AudioBufferSourceNode) {
-    const prev = sources.at(-1);
-    if (prev) prev.onended = null;
-    sources.push(src);
-    // Only the newest chunk decides when playback is over.
-    src.onended = () => {
-      if (!controller) {
-        sources = [];
-        stopBtn.disabled = true;
-        stopWave();
-      }
-    };
-  }
-
   function showResult(r: SpeakResult) {
     q<HTMLElement>("[data-ttfa]").textContent = `${r.ttfa.toFixed(2)} s`;
     q<HTMLElement>("[data-rtf]").textContent = r.audioSeconds > 0 ? (r.wall / r.audioSeconds).toFixed(2) : "-";
@@ -250,8 +236,24 @@ export function mountLab(root: HTMLElement): void {
     stopBtn.disabled = false;
     say("Đang tạo giọng…");
     startWave();
+    const end = new PlaybackEnd(() => {
+      sources = [];
+      stopBtn.disabled = true;
+      stopWave();
+    });
     try {
-      const r = await speak({ text: t, voice, signal: controller.signal, ctx, out: analyser, onSource: track });
+      const r = await speak({
+        text: t,
+        voice,
+        signal: controller.signal,
+        ctx,
+        out: analyser,
+        onSource: (s) => {
+          sources.push(s);
+          end.add(s);
+        },
+      });
+      end.finish();
       showResult(r);
       say(`Đã đọc bằng giọng ${voice}.`);
     } catch (e) {
@@ -261,7 +263,6 @@ export function mountLab(root: HTMLElement): void {
     } finally {
       controller = null;
       if (cooldown <= 0) speakBtn.disabled = false;
-      if (sources.length === 0) stopPlayback();
     }
   }
 
