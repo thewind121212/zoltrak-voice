@@ -77,7 +77,7 @@ import Icon from "./Icon.astro";
       end.finish();
     } catch (e) {
       if (me.ctl.signal.aborted) return;
-      if (e instanceof SpeechError && e.status === 429) status.textContent = `Đang bận đủ 4 luồng, thử lại sau ${e.retryAfter ?? 5} giây.`;
+      if (e instanceof SpeechError && e.status === 429) status.textContent = `Hết luồng trống, thử lại sau ${e.retryAfter ?? 5} giây.`;
       else if (e instanceof SpeechError && e.status === 503) status.textContent = "Engine giọng đang khởi động, thử lại sau vài giây.";
       else status.textContent = "Không phát được giọng này.";
       if (playing === me) stop();

@@ -70,3 +70,20 @@ pub async fn run(cmd: PathBuf, upstream: String, client: reqwest::Client, phase:
         attempt += 1;
     }
 }
+
+/// Docker mode (VIENEU_CMD=""): the engine lives in another container, so only
+/// track its health. Starting until it first answers, then Ready/Down.
+pub async fn watch(upstream: String, client: reqwest::Client, phase: Arc<PhaseCell>) {
+    loop {
+        if healthy(&client, &upstream).await {
+            if phase.get() != Phase::Ready {
+                eprintln!("vieneu: ready at {upstream}");
+            }
+            phase.set(Phase::Ready);
+        } else if phase.get() == Phase::Ready {
+            eprintln!("vieneu: {upstream} stopped answering");
+            phase.set(Phase::Down);
+        }
+        sleep(Duration::from_secs(1)).await;
+    }
+}

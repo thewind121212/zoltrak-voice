@@ -1,7 +1,7 @@
 import { encodeWav } from "./pcm.ts";
 import { PlaybackEnd, SAMPLE_RATE, SpeechError, speak, type SpeakResult } from "./player.ts";
 import { loadVoices, type Voice } from "./voices.ts";
-import { MAX_STREAMS } from "./capacity.ts";
+import { maxStreams } from "./capacity.ts";
 
 const DEFAULT_VOICE = "Ngọc Huyền";
 
@@ -185,7 +185,7 @@ export function mountLab(root: HTMLElement): void {
     if (dlUrl) URL.revokeObjectURL(dlUrl);
     dlUrl = URL.createObjectURL(encodeWav(r.frames, SAMPLE_RATE));
     dl.href = dlUrl;
-    dl.download = `aureole-voice-${voice.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "-").toLowerCase()}.wav`;
+    dl.download = `zoltrak-voice-${voice.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "-").toLowerCase()}.wav`;
     dl.setAttribute("aria-disabled", "false");
     dl.removeAttribute("tabindex");
   }
@@ -199,7 +199,7 @@ export function mountLab(root: HTMLElement): void {
         say("Đã có luồng trống, bấm Đọc lại nhé.");
         return;
       }
-      say(`Đang bận ${MAX_STREAMS}/${MAX_STREAMS} luồng, thử lại sau ${cooldown} giây.`, "warn");
+      say(`Đang bận ${maxStreams()}/${maxStreams()} luồng, thử lại sau ${cooldown} giây.`, "warn");
       cooldown -= 1;
       setTimeout(tick, 1000);
     };

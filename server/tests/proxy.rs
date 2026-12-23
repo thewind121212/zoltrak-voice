@@ -1,5 +1,5 @@
-use aureole_voice::phase::{Phase, PhaseCell};
-use aureole_voice::proxy::{AppState, router};
+use zoltrak_voice::phase::{Phase, PhaseCell};
+use zoltrak_voice::proxy::{AppState, router};
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;

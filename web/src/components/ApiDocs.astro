@@ -44,7 +44,7 @@ const examples = [
     lang: "bash",
     code: `curl ${API_BASE}/v1/audio/speech \\
   -H "Content-Type: application/json" \\
-  -d '{"model":"${MODEL}","input":"Xin chào từ Aureole","voice":"Ngọc Huyền"}' \\
+  -d '{"model":"${MODEL}","input":"Xin chào từ Zoltrak","voice":"Ngọc Huyền"}' \\
   -o xin-chao.wav`,
   },
   {
@@ -59,7 +59,7 @@ const client = new OpenAI({ baseURL: "${API_BASE}/v1", apiKey: "khong-can" });
 const res = await client.audio.speech.create({
   model: "${MODEL}",
   voice: "Ngọc Huyền",
-  input: "Xin chào từ Aureole",
+  input: "Xin chào từ Zoltrak",
   response_format: "wav",
 });
 await writeFile("xin-chao.wav", Buffer.from(await res.arrayBuffer()));`,
@@ -75,7 +75,7 @@ client = OpenAI(base_url="${API_BASE}/v1", api_key="khong-can")
 with client.audio.speech.with_streaming_response.create(
     model="${MODEL}",
     voice="Ngọc Huyền",
-    input="Xin chào từ Aureole",
+    input="Xin chào từ Zoltrak",
     response_format="wav",
 ) as res:
     res.stream_to_file("xin-chao.wav")`,
@@ -104,7 +104,7 @@ const errors = [
   { code: "400", text: "Sai tham số hoặc tên giọng không có." },
   { code: "404", text: "Đường dẫn không mở, kể cả thêm giọng mới." },
   { code: "413", text: "Body lớn hơn 64 KB." },
-  { code: "429", text: "Đủ 4 luồng và hàng đợi. Đọc header Retry-After." },
+  { code: "429", text: "Hết luồng trống và hàng đợi đã đầy. Đọc header Retry-After." },
   { code: "503", text: "Engine đang khởi động hoặc vừa tắt. Trường proxy cho biết." },
 ];
 ---
@@ -210,10 +210,10 @@ const errors = [
     </div>
     <div class="limits surface">
       <h3 class="heading sub-title">Giới hạn</h3>
-      <p class="big"><span class="num">4</span> luồng đọc cùng lúc</p>
-      <p class="muted">Thêm 4 request được xếp hàng, mỗi cái chờ tối đa 10 giây, sau đó nhận 429.</p>
+      <p class="big"><span class="num" data-max-streams>4</span> luồng đọc cùng lúc</p>
+      <p class="muted">Thêm <span data-max-streams>4</span> request được xếp hàng, mỗi cái chờ tối đa 10 giây, sau đó nhận 429.</p>
       <p class="muted">
-        Đo trên Mac M2 Pro chạy CPU: RTF 0.23 khi đọc một mình, 0.91 khi đủ 4 luồng. Dưới 1 nghĩa là nghe trực tiếp không bị giật.
+        Đo trên Mac M2 Pro chạy CPU: RTF 0.23 khi đọc một mình, 0.91 khi đủ 4 luồng. Trong Docker trên cùng máy, 3 luồng mới giữ được dưới 1. Dưới 1 nghĩa là nghe trực tiếp không bị giật.
       </p>
       <p class="muted">Chưa bật CORS: gọi từ server, app hoặc chính trang này.</p>
     </div>

@@ -1,4 +1,4 @@
-use aureole_voice::supervisor::{backoff, command};
+use zoltrak_voice::supervisor::{backoff, command};
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
@@ -20,10 +20,34 @@ async fn command_strips_port_and_host() {
         std::env::set_var("PORT", "8020");
         std::env::set_var("HOST", "0.0.0.0");
     }
-    let script = std::env::temp_dir().join(format!("aureole-env-{}.sh", std::process::id()));
+    let script = std::env::temp_dir().join(format!("zoltrak-env-{}.sh", std::process::id()));
     std::fs::write(&script, "#!/bin/sh\necho \"${PORT-unset}|${HOST-unset}\"\n").unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let out = command(&script).output().await.unwrap();
     std::fs::remove_file(&script).ok();
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "unset|unset");
+}
+
+#[tokio::test]
+async fn watch_follows_upstream_health_without_spawning() {
+    use std::sync::Arc;
+    use zoltrak_voice::phase::{Phase, PhaseCell};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new().route("/health", axum::routing::get(|| async { "{}" }));
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // No keep-alive, so stopping the fake server really cuts health off.
+    let client = reqwest::Client::builder().pool_max_idle_per_host(0).build().unwrap();
+    let phase = Arc::new(PhaseCell::new(Phase::Starting));
+    let watcher = tokio::spawn(zoltrak_voice::supervisor::watch(upstream, client, phase.clone()));
+
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    assert_eq!(phase.get(), Phase::Ready);
+
+    server.abort();
+    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+    assert_eq!(phase.get(), Phase::Down);
+    watcher.abort();
 }

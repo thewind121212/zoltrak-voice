@@ -1,0 +1,37 @@
+# docker compose up -d --build   ->   http://localhost:8020
+name: zoltrak-voice
+# First start downloads the VieNeu model (~1 GB) into the vieneu_home volume.
+services:
+  vieneu:
+    # Upstream VieNeu-TTS CPU image (ONNX Runtime, no torch), pinned to the tested commit.
+    build:
+      context: https://github.com/pnnbao97/VieNeu-TTS.git#e6bb167ec67e759864bf580a57ca6c9a4de98fa9
+      dockerfile: docker/Dockerfile.cpu
+    command: ["python", "-m", "apps.openai_speech"]
+    environment:
+      # 0.0.0.0 inside the compose network only. No `ports:` on purpose: the raw engine
+      # (voice enrollment included) is never published; `web` exposes the allow-list.
+      HOST: 0.0.0.0
+      PORT: "8010"
+      # Real-time ceiling measured on an M2 Pro: 4 native, 3 inside Docker (worst RTF
+      # 0.91 at 3, 1.22 at 4). Re-bench on your machine before raising it.
+      VIENEU_MAX_STREAMS: ${VIENEU_MAX_STREAMS:-3}
+      # OpenBLAS (Linux numpy) spreads every small per-step head matmul over all
+      # cores; waking those threads inside the VM made one 768x1024 matmul 3 ms
+      # instead of 0.06 ms, and RTF 1.13 instead of real time. One thread each.
+      OPENBLAS_NUM_THREADS: "1"
+    volumes:
+      # Whole home, not ~/.cache/huggingface: that path is missing from the image, so Docker
+      # would create it root-owned and the `app` user could not write the model cache.
+      - vieneu_home:/home/app
+    restart: unless-stopped
+
+  web:
+    build: .
+    ports:
+      - "${PORT:-8020}:8020"
+    depends_on: [vieneu]
+    restart: unless-stopped
+
+volumes:
+  vieneu_home:

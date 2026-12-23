@@ -1,6 +1,6 @@
-use aureole_voice::phase::{Phase, PhaseCell};
-use aureole_voice::proxy::{self, AppState};
-use aureole_voice::supervisor;
+use zoltrak_voice::phase::{Phase, PhaseCell};
+use zoltrak_voice::proxy::{self, AppState};
+use zoltrak_voice::supervisor;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +16,8 @@ async fn main() {
     let home = std::env::var("HOME").unwrap_or_default();
     let port: u16 = env_or("PORT", "8020".into()).parse().expect("PORT must be a port number");
     let upstream = env_or("VIENEU_URL", "http://127.0.0.1:8010".into()).trim_end_matches('/').to_string();
-    let cmd = PathBuf::from(env_or("VIENEU_CMD", format!("{home}/Projects/VieNeu-TTS/run-api.sh")));
+    // Empty VIENEU_CMD = the engine is managed elsewhere (docker compose): watch it, never spawn.
+    let cmd = env_or("VIENEU_CMD", format!("{home}/Projects/VieNeu-TTS/run-api.sh"));
     let web = env_or("WEB_DIR", "web/dist".into());
 
     let client = reqwest::Client::builder()
@@ -24,11 +25,15 @@ async fn main() {
         .build()
         .expect("http client");
     let phase = Arc::new(PhaseCell::new(Phase::Starting));
-    tokio::spawn(supervisor::run(cmd, upstream.clone(), client.clone(), phase.clone()));
+    if cmd.is_empty() {
+        tokio::spawn(supervisor::watch(upstream.clone(), client.clone(), phase.clone()));
+    } else {
+        tokio::spawn(supervisor::run(PathBuf::from(cmd), upstream.clone(), client.clone(), phase.clone()));
+    }
 
     let app = proxy::router(AppState { client, upstream, phase }).fallback_service(ServeDir::new(&web));
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.expect("bind port");
-    eprintln!("aureole-voice: http://0.0.0.0:{port} (web: {web})");
+    eprintln!("zoltrak-voice: http://0.0.0.0:{port} (web: {web})");
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown())
         .await
@@ -42,5 +47,5 @@ async fn shutdown() {
         _ = tokio::signal::ctrl_c() => {}
         _ = term.recv() => {}
     }
-    eprintln!("aureole-voice: shutting down");
+    eprintln!("zoltrak-voice: shutting down");
 }

@@ -1,3 +1,5 @@
+import { API_BASE } from "../config.ts";
+
 /** Clipboard API needs https or localhost; LAN visitors (http://10.10.0.27) get the textarea fallback. */
 async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard) {
@@ -28,6 +30,11 @@ async function copy(text: string, button: HTMLElement): Promise<void> {
 
 /** Tabs (click + arrow keys) and copy buttons in the API section. */
 export function mountDocs(root: HTMLElement): void {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.nodeValue?.includes(API_BASE)) n.nodeValue = n.nodeValue.replaceAll(API_BASE, location.origin);
+  }
+
   const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
 
   const select = (t: HTMLButtonElement) => {
