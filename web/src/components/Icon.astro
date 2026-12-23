@@ -1,0 +1,16 @@
+---
+import * as icons from "lucide-static";
+
+type IconName = { [K in keyof typeof icons]: (typeof icons)[K] extends string ? K : never }[keyof typeof icons];
+interface Props {
+  name: IconName;
+  size?: number;
+}
+const { name, size = 18 } = Astro.props;
+const svg = (icons[name] as string)
+  .replace('width="24"', `width="${size}"`)
+  .replace('height="24"', `height="${size}"`)
+  .replace("<svg", '<svg aria-hidden="true" focusable="false"');
+---
+
+<Fragment set:html={svg} />

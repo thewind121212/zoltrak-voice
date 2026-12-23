@@ -1,0 +1,219 @@
+---
+const links = [
+  { href: "#lab", label: "Thử giọng" },
+  { href: "#api", label: "API" },
+  { href: "#voices", label: "Giọng" },
+];
+---
+
+<header class="nav">
+  <div class="container nav-inner">
+    <a class="brand" href="#lab" aria-label="Aureole Voice, về đầu trang">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="word">AUREOLE</span>
+      <span class="sub">VOICE</span>
+    </a>
+
+    <nav class="links" aria-label="Mục chính">
+      {links.map((l) => <a href={l.href} data-spy>{l.label}</a>)}
+    </nav>
+
+    <div class="capacity" data-capacity data-state="starting" role="status" aria-live="polite" aria-label="Đang kiểm tra engine giọng">
+      <span class="slots" aria-hidden="true">
+        <i data-dot></i><i data-dot></i><i data-dot></i><i data-dot></i>
+      </span>
+      <span class="cap-label">4 luồng</span>
+      <span class="waiting" data-waiting hidden></span>
+    </div>
+  </div>
+</header>
+
+<script>
+  import { startCapacity } from "../scripts/capacity.ts";
+
+  const cap = document.querySelector<HTMLElement>("[data-capacity]");
+  if (cap) startCapacity(cap);
+
+  // Underline the nav link of the section in view.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-spy]")];
+  const spy = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        for (const l of links) l.toggleAttribute("aria-current", l.hash === `#${e.target.id}`);
+      }
+    },
+    { rootMargin: "-45% 0px -50% 0px" },
+  );
+  for (const l of links) {
+    const target = document.querySelector(l.hash);
+    if (target) spy.observe(target);
+  }
+</script>
+
+<style>
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    height: var(--nav-height);
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+    backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-nav);
+  }
+
+  .nav-inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: 100%;
+    gap: var(--space-4);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-text);
+    text-decoration: none;
+    justify-self: start;
+  }
+
+  .mark {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--gradient-accent-diagonal);
+    box-shadow: 0 0 18px -2px rgba(149, 101, 248, 0.6);
+  }
+
+  .mark::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: var(--color-bg) radial-gradient(circle, var(--color-accent-bright) 0 3px, transparent 3.5px);
+  }
+
+  .word {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--font-size-sm);
+    letter-spacing: 0.28em;
+  }
+
+  .sub {
+    font-size: var(--font-size-2xs);
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    color: var(--color-text-subtle);
+  }
+
+  .links {
+    display: flex;
+    gap: var(--space-8);
+  }
+
+  .links a {
+    position: relative;
+    padding-block: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-decoration: none;
+    transition: color var(--dur-base) var(--ease-out);
+  }
+
+  .links a:hover,
+  .links a[aria-current] {
+    color: var(--color-text);
+  }
+
+  .links a::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 2px;
+    border-radius: var(--radius-pill);
+    background: var(--gradient-accent);
+    transform: scaleX(0);
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+
+  .links a[aria-current]::after {
+    transform: scaleX(1);
+  }
+
+  .capacity {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 32px;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+
+  .slots {
+    display: inline-flex;
+    gap: 5px;
+  }
+
+  .slots i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid var(--color-border-strong);
+    transition:
+      background-color var(--dur-base) var(--ease-out),
+      border-color var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
+  }
+
+  .slots i[data-on] {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    box-shadow: 0 0 10px -1px var(--color-accent);
+  }
+
+  .capacity[data-state="ready"] .slots i:not([data-on]) {
+    border-color: var(--color-text-subtle);
+  }
+
+  .capacity[data-state="starting"] .slots i {
+    animation: breathe 1.4s var(--ease-out) infinite alternate;
+  }
+
+  .capacity[data-state="down"] .slots i {
+    border-color: var(--color-danger);
+  }
+
+  .waiting {
+    color: var(--color-warning);
+    font-weight: 600;
+  }
+
+  @keyframes breathe {
+    to {
+      border-color: var(--color-accent);
+    }
+  }
+
+  @media (max-width: 767px) {
+    .nav-inner {
+      grid-template-columns: auto 1fr;
+    }
+    .links {
+      display: none;
+    }
+    .sub,
+    .cap-label {
+      display: none;
+    }
+  }
+</style>
