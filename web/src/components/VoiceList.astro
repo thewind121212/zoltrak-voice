@@ -104,7 +104,8 @@ import Icon from "./Icon.astro";
       .split(/\s+/)
       .slice(0, 2)
       .map((w) => w[0])
-      .join("");
+      .join("")
+      .toUpperCase();
     c.append(av, name, meta, btn);
     return c;
   }
@@ -182,7 +183,7 @@ import Icon from "./Icon.astro";
 
   .groups :global(.cards) {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: var(--space-3);
   }
 
@@ -193,6 +194,7 @@ import Icon from "./Icon.astro";
     grid-template-rows: auto auto;
     column-gap: var(--space-3);
     align-items: center;
+    align-content: center;
     padding: var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
