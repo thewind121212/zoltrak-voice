@@ -1,0 +1,517 @@
+---
+import { Code } from "astro:components";
+import { API_BASE } from "../config";
+import Icon from "./Icon.astro";
+
+const MODEL = "vieneu-v3-turbo";
+
+const endpoints = [
+  { method: "POST", path: "/v1/audio/speech", desc: "Đọc chữ thành giọng, trả về WAV hoặc PCM theo luồng." },
+  { method: "GET", path: "/v1/voices", desc: "Danh sách 25 giọng kèm giới tính, miền và phong cách." },
+  { method: "GET", path: "/v1/models", desc: "Thông tin model, định dạng hỗ trợ và số luồng tối đa." },
+  { method: "GET", path: "/health", desc: "Trạng thái engine, số luồng đang đọc và đang chờ." },
+];
+
+const paramGroups = [
+  {
+    title: "Bắt buộc",
+    params: [{ name: "input", type: "string", note: "Câu cần đọc, tối đa 20 000 ký tự." }],
+  },
+  {
+    title: "Thường dùng",
+    params: [
+      { name: "voice", type: "Ngọc Huyền", note: "Tên giọng, xem danh sách bên dưới." },
+      { name: "response_format", type: "wav | pcm", note: "PCM là 16-bit, mono, phát được ngay khi nhận." },
+      { name: "stream_format", type: "audio | sse", note: "SSE gửi từng đoạn âm thanh dạng base64." },
+      { name: "sample_rate", type: "48000", note: "Hoặc 24000, 16000, 8000." },
+    ],
+  },
+  {
+    title: "Tinh chỉnh",
+    params: [
+      { name: "temperature", type: "0.8", note: "Cao hơn thì giọng biến hoá hơn." },
+      { name: "top_k / top_p", type: "25 / 0.95", note: "Giới hạn lựa chọn khi sinh âm." },
+      { name: "repetition_penalty", type: "1.2", note: "Giảm lặp âm." },
+      { name: "max_chars", type: "256", note: "Độ dài mỗi đoạn khi chia câu dài." },
+    ],
+  },
+];
+
+const examples = [
+  {
+    id: "curl",
+    label: "curl",
+    lang: "bash",
+    code: `curl ${API_BASE}/v1/audio/speech \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"${MODEL}","input":"Xin chào từ Aureole","voice":"Ngọc Huyền"}' \\
+  -o xin-chao.wav`,
+  },
+  {
+    id: "js",
+    label: "JavaScript",
+    lang: "js",
+    code: `import OpenAI from "openai";
+import { writeFile } from "node:fs/promises";
+
+const client = new OpenAI({ baseURL: "${API_BASE}/v1", apiKey: "khong-can" });
+
+const res = await client.audio.speech.create({
+  model: "${MODEL}",
+  voice: "Ngọc Huyền",
+  input: "Xin chào từ Aureole",
+  response_format: "wav",
+});
+await writeFile("xin-chao.wav", Buffer.from(await res.arrayBuffer()));`,
+  },
+  {
+    id: "python",
+    label: "Python",
+    lang: "python",
+    code: `from openai import OpenAI
+
+client = OpenAI(base_url="${API_BASE}/v1", api_key="khong-can")
+
+with client.audio.speech.with_streaming_response.create(
+    model="${MODEL}",
+    voice="Ngọc Huyền",
+    input="Xin chào từ Aureole",
+    response_format="wav",
+) as res:
+    res.stream_to_file("xin-chao.wav")`,
+  },
+  {
+    id: "stream",
+    label: "Streaming PCM",
+    lang: "js",
+    code: `// Node 18+: nhận PCM 16-bit mono 48 kHz và xử lý từng đoạn ngay khi tới
+const res = await fetch("${API_BASE}/v1/audio/speech", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ input: "Xin chào", voice: "Ngọc Huyền", response_format: "pcm" }),
+});
+
+const reader = res.body.getReader();
+for (;;) {
+  const { done, value } = await reader.read(); // value: Uint8Array
+  if (done) break;
+  play(value); // một đoạn có thể lẻ 1 byte: ghép byte đó vào đoạn sau
+}`,
+  },
+];
+
+const errors = [
+  { code: "400", text: "Sai tham số hoặc tên giọng không có." },
+  { code: "404", text: "Đường dẫn không mở, kể cả thêm giọng mới." },
+  { code: "413", text: "Body lớn hơn 64 KB." },
+  { code: "429", text: "Đủ 4 luồng và hàng đợi. Đọc header Retry-After." },
+  { code: "503", text: "Engine đang khởi động hoặc vừa tắt. Trường proxy cho biết." },
+];
+---
+
+<section id="api" class="api container" aria-labelledby="api-title">
+  <h2 id="api-title" class="heading section-title">API giọng nói</h2>
+  <p class="section-sub">
+    Cùng định dạng với OpenAI. App nào đang dùng thư viện <code>openai</code> chỉ cần đổi địa chỉ server là đọc được tiếng Việt.
+  </p>
+
+  <div class="base surface">
+    <span class="base-label">Base URL</span>
+    <code class="base-url" data-copy-source>{API_BASE}/v1</code>
+    <button type="button" class="btn btn-ghost copy" data-copy aria-label="Copy base URL">
+      <Icon name="Copy" />
+    </button>
+  </div>
+
+  <div class="cols">
+    <div class="reference">
+      <ul class="endpoints" aria-label="Endpoint">
+        {
+          endpoints.map((e) => (
+            <li class="endpoint">
+              <span class:list={["method", e.method.toLowerCase()]}>{e.method}</span>
+              <code class="path">{e.path}</code>
+              <p class="desc">{e.desc}</p>
+            </li>
+          ))
+        }
+      </ul>
+
+      <h3 class="heading sub-title">Tham số của <code>/v1/audio/speech</code></h3>
+      <div class="params">
+        {
+          paramGroups.map((g) => (
+            <div class="param-group">
+              <h4 class="group-title">{g.title}</h4>
+              <dl>
+                {g.params.map((p) => (
+                  <div class="param">
+                    <dt>
+                      <code>{p.name}</code>
+                      <span class="ptype">{p.type}</span>
+                    </dt>
+                    <dd>{p.note}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))
+        }
+      </div>
+      <p class="note muted"><code>speed</code> và <code>instructions</code> được nhận nhưng bỏ qua, header <code>X-VieNeu-Ignored</code> sẽ báo lại.</p>
+    </div>
+
+    <div class="examples surface" data-tabs>
+      <div class="tabbar" role="tablist" aria-label="Ví dụ gọi API">
+        {
+          examples.map((ex, i) => (
+            <button
+              type="button"
+              role="tab"
+              class="tab"
+              id={`tab-${ex.id}`}
+              aria-controls={`panel-${ex.id}`}
+              aria-selected={i === 0 ? "true" : "false"}
+              tabindex={i === 0 ? 0 : -1}
+            >
+              {ex.label}
+            </button>
+          ))
+        }
+        <button type="button" class="btn btn-ghost copy" data-copy-tab aria-label="Copy ví dụ đang mở">
+          <Icon name="Copy" />
+          <span data-copy-label>Copy</span>
+        </button>
+      </div>
+      {
+        examples.map((ex, i) => (
+          <div class="panel" role="tabpanel" id={`panel-${ex.id}`} aria-labelledby={`tab-${ex.id}`} hidden={i !== 0}>
+            <Code code={ex.code} lang={ex.lang as "bash" | "js" | "python"} theme="css-variables" wrap />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="facts">
+    <div class="errors">
+      <h3 class="heading sub-title">Mã lỗi</h3>
+      <dl class="error-grid">
+        {
+          errors.map((e) => (
+            <div class="error">
+              <dt>{e.code}</dt>
+              <dd>{e.text}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+    <div class="limits surface">
+      <h3 class="heading sub-title">Giới hạn</h3>
+      <p class="big"><span class="num">4</span> luồng đọc cùng lúc</p>
+      <p class="muted">Thêm 4 request được xếp hàng, mỗi cái chờ tối đa 10 giây, sau đó nhận 429.</p>
+      <p class="muted">
+        Đo trên Mac M2 Pro chạy CPU: RTF 0.23 khi đọc một mình, 0.91 khi đủ 4 luồng. Dưới 1 nghĩa là nghe trực tiếp không bị giật.
+      </p>
+      <p class="muted">Chưa bật CORS: gọi từ server, app hoặc chính trang này.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { mountDocs } from "../scripts/docs.ts";
+  mountDocs(document.getElementById("api")!);
+</script>
+
+<style>
+  .api {
+    padding-block: var(--space-16);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .section-title {
+    font-size: var(--font-size-2xl);
+  }
+
+  .section-sub {
+    margin-top: var(--space-2);
+    max-width: 62ch;
+    color: var(--color-text-muted);
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+
+  .base {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: fit-content;
+    max-width: 100%;
+    margin-top: var(--space-6);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  }
+
+  .base-label {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-subtle);
+  }
+
+  .base-url {
+    color: var(--color-glow);
+    font-size: var(--font-size-md);
+  }
+
+  .copy {
+    height: 34px;
+    padding-inline: var(--space-3);
+  }
+
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: var(--space-8);
+    margin-top: var(--space-8);
+    align-items: start;
+  }
+
+  .endpoints {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .endpoint {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 2px var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+  }
+
+  .method {
+    grid-row: span 2;
+    align-self: start;
+    padding: 2px 0;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-2xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: center;
+  }
+
+  .method.post {
+    color: var(--color-accent-ink);
+    background: var(--color-accent-soft);
+  }
+
+  .method.get {
+    color: var(--color-glow);
+    background: var(--color-glow-soft);
+  }
+
+  .path {
+    font-weight: 600;
+  }
+
+  .desc {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+  }
+
+  .sub-title {
+    margin-top: var(--space-8);
+    margin-bottom: var(--space-4);
+    font-size: var(--font-size-lg);
+  }
+
+  .params {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .group-title {
+    margin-bottom: var(--space-2);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    color: var(--color-accent-bright);
+  }
+
+  .param-group dl {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .param dt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .param dt code {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .ptype {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-subtle);
+  }
+
+  .param dd {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+  }
+
+  .note {
+    margin-top: var(--space-5);
+  }
+
+  .examples {
+    position: sticky;
+    top: calc(var(--nav-height) + var(--space-4));
+    overflow: hidden;
+  }
+
+  .tabbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    overflow-x: auto;
+  }
+
+  .tab {
+    appearance: none;
+    position: relative;
+    height: 34px;
+    padding-inline: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      color var(--dur-base) var(--ease-out),
+      background-color var(--dur-base) var(--ease-out);
+  }
+
+  .tab:hover {
+    color: var(--color-text);
+  }
+
+  .tab[aria-selected="true"] {
+    color: var(--color-text);
+    background: var(--color-surface-hover);
+  }
+
+  .tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--space-3) -9px;
+    height: 2px;
+    border-radius: var(--radius-pill);
+    background: var(--gradient-accent);
+  }
+
+  .tabbar .copy {
+    margin-left: auto;
+  }
+
+  .panel :global(pre) {
+    margin: 0;
+    padding: var(--space-5);
+    font-size: var(--font-size-sm);
+    line-height: 1.65;
+    background: var(--color-bg-deep) !important;
+    --astro-code-foreground: var(--color-text);
+    --astro-code-background: var(--color-bg-deep);
+    --astro-code-token-keyword: var(--color-accent-bright);
+    --astro-code-token-string: var(--color-glow);
+    --astro-code-token-string-expression: var(--color-glow);
+    --astro-code-token-comment: var(--color-text-subtle);
+    --astro-code-token-constant: var(--color-warning);
+    --astro-code-token-function: var(--color-accent-ink);
+    --astro-code-token-parameter: var(--color-text);
+    --astro-code-token-punctuation: var(--color-text-muted);
+    --astro-code-token-link: var(--color-glow);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: var(--space-8);
+    margin-top: var(--space-12);
+    align-items: start;
+  }
+
+  .errors .sub-title,
+  .limits .sub-title {
+    margin-top: 0;
+  }
+
+  .error-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .error {
+    padding: var(--space-3) var(--space-4);
+    border-left: 2px solid var(--color-border-strong);
+  }
+
+  .error dt {
+    font-family: var(--font-display);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  .error dd {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+  }
+
+  .limits {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    background:
+      radial-gradient(140% 120% at 100% 0%, var(--color-accent-soft), transparent 55%),
+      var(--color-surface);
+  }
+
+  .big {
+    font-size: var(--font-size-lg);
+  }
+
+  .num {
+    font-family: var(--font-display);
+    font-size: var(--font-size-3xl);
+    font-weight: 600;
+    background: var(--gradient-accent);
+    background-clip: text;
+    color: transparent;
+    margin-right: var(--space-2);
+  }
+
+  @media (max-width: 1023px) {
+    .cols,
+    .facts {
+      grid-template-columns: 1fr;
+    }
+    .examples {
+      position: static;
+    }
+  }
+</style>

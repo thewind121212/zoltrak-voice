@@ -1,0 +1,288 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<section id="voices" class="voices container" aria-labelledby="voices-title">
+  <h2 id="voices-title" class="heading section-title">25 giọng đọc</h2>
+  <p class="section-sub">Ba miền, nam và nữ, nhiều phong cách. Bấm nút phát để nghe giọng tự giới thiệu.</p>
+  <p class="vstatus" data-vstatus role="status" aria-live="polite"></p>
+
+  <template data-play><Icon name="Play" size={16} /></template>
+  <template data-stop><Icon name="Square" size={14} /></template>
+  <template data-star><Icon name="Star" size={14} /></template>
+
+  <div class="groups" data-groups>
+    <div class="cards">
+      {Array.from({ length: 8 }, () => <div class="card skeleton" aria-hidden="true" />)}
+    </div>
+  </div>
+</section>
+
+<script>
+  import { loadVoices, type Voice } from "../scripts/voices.ts";
+  import { SpeechError, speak } from "../scripts/player.ts";
+
+  const root = document.getElementById("voices")!;
+  const groups = root.querySelector<HTMLElement>("[data-groups]")!;
+  const status = root.querySelector<HTMLElement>("[data-vstatus]")!;
+  const tpl = (n: string) => (root.querySelector<HTMLTemplateElement>(`template[data-${n}]`)!.content.cloneNode(true));
+
+  let ctx: AudioContext | null = null;
+  let playing: { ctl: AbortController; btn: HTMLButtonElement; srcs: AudioBufferSourceNode[] } | null = null;
+
+  function stop() {
+    if (!playing) return;
+    playing.ctl.abort();
+    for (const s of playing.srcs) {
+      try {
+        s.stop();
+      } catch {
+        /* not started */
+      }
+    }
+    playing.btn.replaceChildren(tpl("play"));
+    playing.btn.closest(".card")?.removeAttribute("data-playing");
+    playing.btn.setAttribute("aria-label", playing.btn.dataset.label ?? "");
+    playing = null;
+  }
+
+  async function play(v: Voice, btn: HTMLButtonElement) {
+    const same = playing?.btn === btn;
+    stop();
+    if (same) return;
+    ctx ??= new AudioContext();
+    await ctx.resume();
+    const me = { ctl: new AbortController(), btn, srcs: [] as AudioBufferSourceNode[] };
+    playing = me;
+    btn.replaceChildren(tpl("stop"));
+    btn.setAttribute("aria-label", `Dừng giọng ${v.name}`);
+    btn.closest(".card")?.setAttribute("data-playing", "");
+    status.textContent = "";
+    try {
+      await speak({
+        text: `Xin chào, mình là ${v.name}. Rất vui được đọc cho bạn nghe.`,
+        voice: v.id,
+        signal: me.ctl.signal,
+        ctx,
+        out: ctx.destination,
+        onSource: (s) => {
+          me.srcs.push(s);
+          s.onended = () => {
+            if (playing === me && s === me.srcs.at(-1) && !me.ctl.signal.aborted) stop();
+          };
+        },
+      });
+    } catch (e) {
+      if (me.ctl.signal.aborted) return;
+      if (e instanceof SpeechError && e.status === 429) status.textContent = `Đang bận đủ 4 luồng, thử lại sau ${e.retryAfter ?? 5} giây.`;
+      else if (e instanceof SpeechError && e.status === 503) status.textContent = "Engine giọng đang khởi động, thử lại sau vài giây.";
+      else status.textContent = "Không phát được giọng này.";
+      if (playing === me) stop();
+    }
+  }
+
+  function card(v: Voice): HTMLElement {
+    const c = document.createElement("article");
+    c.className = "card";
+    const name = document.createElement("h4");
+    name.className = "vname";
+    name.textContent = v.name;
+    if (v.featured) name.append(tpl("star"));
+    const meta = document.createElement("p");
+    meta.className = "vmeta";
+    meta.textContent = `${v.gender}, ${v.style.toLowerCase()}`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "play";
+    btn.dataset.label = `Nghe giọng ${v.name}`;
+    btn.setAttribute("aria-label", btn.dataset.label);
+    btn.append(tpl("play"));
+    btn.addEventListener("click", () => play(v, btn));
+    const av = document.createElement("span");
+    av.className = "avatar";
+    av.textContent = v.name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("");
+    c.append(av, name, meta, btn);
+    return c;
+  }
+
+  async function init() {
+    try {
+      const voices = await loadVoices();
+      groups.replaceChildren(
+        ...(["Bắc", "Trung", "Nam"] as const).map((r) => {
+          const vs = voices.filter((v) => v.region === r);
+          const g = document.createElement("div");
+          g.className = "group";
+          const h = document.createElement("h3");
+          h.className = "group-title";
+          h.innerHTML = `Miền ${r} <span>${vs.length}</span>`;
+          const cards = document.createElement("div");
+          cards.className = "cards";
+          cards.append(...vs.map(card));
+          g.append(h, cards);
+          return g;
+        }),
+      );
+    } catch {
+      status.textContent = "Engine giọng đang khởi động, tự thử lại sau 3 giây.";
+      setTimeout(init, 3000);
+    }
+  }
+  init();
+</script>
+
+<style>
+  .voices {
+    padding-block: var(--space-16) var(--space-20);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .section-title {
+    font-size: var(--font-size-2xl);
+  }
+
+  .section-sub {
+    margin-top: var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  .vstatus {
+    min-height: 1.5em;
+    margin-top: var(--space-3);
+    font-size: var(--font-size-sm);
+    color: var(--color-warning);
+  }
+
+  .groups {
+    display: grid;
+    gap: var(--space-10);
+    margin-top: var(--space-4);
+  }
+
+  .groups :global(.group-title) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    font-family: var(--font-display);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  .groups :global(.group-title span) {
+    font-family: var(--font-body);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    color: var(--color-text-subtle);
+  }
+
+  .groups :global(.cards) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .groups :global(.card) {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto auto;
+    column-gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+    transition:
+      border-color var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out),
+      transform var(--dur-base) var(--ease-out);
+  }
+
+  .groups :global(.card:hover),
+  .groups :global(.card[data-playing]) {
+    border-color: var(--color-accent);
+    box-shadow: var(--shadow-glow);
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .groups :global(.card:hover) {
+      transform: translateY(-3px);
+    }
+  }
+
+  .groups :global(.avatar) {
+    grid-row: span 2;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--gradient-accent-diagonal);
+    color: var(--color-text-inverse);
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+
+  .groups :global(.vname) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  .groups :global(.vname svg) {
+    color: var(--color-warning);
+  }
+
+  .groups :global(.vmeta) {
+    grid-column: 2;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+
+  .groups :global(.play) {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    cursor: pointer;
+    transition:
+      background-color var(--dur-base) var(--ease-out),
+      border-color var(--dur-base) var(--ease-out);
+  }
+
+  .groups :global(.play:hover),
+  .groups :global(.card[data-playing] .play) {
+    background: var(--color-accent-fill);
+    border-color: var(--color-accent);
+  }
+
+  .groups :global(.skeleton) {
+    height: 74px;
+    background: linear-gradient(90deg, var(--color-surface) 30%, var(--color-surface-hover) 50%, var(--color-surface) 70%);
+    background-size: 300% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+</style>

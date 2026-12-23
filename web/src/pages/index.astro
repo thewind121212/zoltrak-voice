@@ -2,6 +2,8 @@
 import Base from "../layouts/Base.astro";
 import Header from "../components/Header.astro";
 import VoiceLab from "../components/VoiceLab.astro";
+import ApiDocs from "../components/ApiDocs.astro";
+import VoiceList from "../components/VoiceList.astro";
 ---
 
 <Base
@@ -11,7 +13,19 @@ import VoiceLab from "../components/VoiceLab.astro";
   <Header />
   <main id="main">
     <VoiceLab />
-    <section id="api" class="container"></section>
-    <section id="voices" class="container"></section>
+    <ApiDocs />
+    <VoiceList />
   </main>
+  <footer class="container foot">
+    <p>Aureole Voice. VieNeu-TTS v3 Turbo chạy ngay trên máy này, khoá ở 4 luồng.</p>
+  </footer>
 </Base>
+
+<style>
+  .foot {
+    padding-block: var(--space-8) var(--space-12);
+    border-top: 1px solid var(--color-border);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-subtle);
+  }
+</style>
