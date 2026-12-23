@@ -9,7 +9,20 @@ const links = [
 <header class="nav">
   <div class="container nav-inner">
     <a class="brand" href="#lab" aria-label="Zoltrak Voice, về đầu trang">
-      <span class="mark" aria-hidden="true"></span>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="zv-z" gradientUnits="userSpaceOnUse" x1="10" y1="22.5" x2="19" y2="12.5">
+            <stop offset="0" stop-color="#9565f8"></stop><stop offset="1" stop-color="#c4adff"></stop>
+          </linearGradient>
+          <linearGradient id="zv-r" gradientUnits="userSpaceOnUse" x1="19" y1="12.5" x2="26" y2="4.7">
+            <stop offset="0" stop-color="#c4adff"></stop><stop offset="1" stop-color="#55e6ff"></stop>
+          </linearGradient>
+        </defs>
+        <!-- Zoltraak: the Z fires a beam out through a gap in its spell circle. Same as public/favicon.svg. -->
+        <path d="M22.79 11.91A10 10 0 1 1 19.19 8.67" fill="none" stroke="#9565f8" stroke-width="1.5" stroke-linecap="round"></path>
+        <path d="M10 12.5h9L10 22.5h9" fill="none" stroke="url(#zv-z)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+        <path d="M19 12.5 26 4.7" stroke="url(#zv-r)" stroke-width="2.6" stroke-linecap="round"></path>
+      </svg>
       <span class="word">ZOLTRAK</span>
       <span class="sub">VOICE</span>
     </a>
@@ -81,20 +94,9 @@ const links = [
   }
 
   .mark {
-    position: relative;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: var(--gradient-accent-diagonal);
-    box-shadow: 0 0 18px -2px rgba(149, 101, 248, 0.6);
-  }
-
-  .mark::after {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    border-radius: 50%;
-    background: var(--color-bg) radial-gradient(circle, var(--color-accent-bright) 0 3px, transparent 3.5px);
+    width: 28px;
+    height: 28px;
+    filter: drop-shadow(0 0 6px rgba(149, 101, 248, 0.45));
   }
 
   .word {
