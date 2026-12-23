@@ -1,0 +1,372 @@
+---
+import Icon from "./Icon.astro";
+
+const samples = [
+  { label: "Chào buổi sáng", text: "Chào buổi sáng! Hôm nay Sài Gòn nắng nhẹ, khoảng ba mươi độ, rất hợp để ra ngoài uống cà phê." },
+  { label: "Bản tin", text: "Bản tin công nghệ: một mô hình đọc tiếng Việt vừa chạy được hoàn toàn trên máy tính cá nhân, không cần internet." },
+  { label: "Kể chuyện", text: "Ngày xửa ngày xưa, ở một làng nhỏ ven sông, có một cô bé rất thích ngồi nghe tiếng mưa rơi trên mái lá." },
+  { label: "Nhà thông minh", text: "Đã bật quạt phòng khách ở mức hai. Nhiệt độ trong phòng hiện là hai mươi tám độ." },
+];
+---
+
+<section id="lab" class="lab container" aria-labelledby="lab-title">
+  <div class="intro enter">
+    <p class="eyebrow">Voice lab</p>
+    <h1 id="lab-title" class="heading title">Giọng Việt, ngay trên máy bạn</h1>
+    <span class="rule" aria-hidden="true"></span>
+    <p class="lead">25 giọng đọc tiếng Việt chạy trên chính chiếc Mac này. Gõ một câu, chọn giọng, nghe sau chưa tới nửa giây.</p>
+  </div>
+
+  <div class="grid">
+    <div class="composer surface enter">
+      <div class="field">
+        <div class="field-head">
+          <label class="field-label" for="lab-text">Câu muốn đọc</label>
+          <span class="count muted" data-count>0/2000</span>
+        </div>
+        <textarea id="lab-text" class="field-input text" maxlength="2000" rows="5" placeholder="Gõ tiếng Việt có dấu ở đây"
+          >{samples[0].text}</textarea
+        >
+      </div>
+
+      <div class="samples" role="group" aria-label="Câu mẫu">
+        {samples.map((s) => <button type="button" class="pill" data-sample={s.text}>{s.label}</button>)}
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary btn-lg" data-speak>
+          <Icon name="AudioLines" />
+          <span data-speak-label>Đọc</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-lg" data-stop disabled>
+          <Icon name="Square" />
+          Dừng
+        </button>
+        <a class="btn btn-ghost btn-lg" data-download aria-disabled="true" tabindex="-1">
+          <Icon name="Download" />
+          Tải WAV
+        </a>
+      </div>
+
+      <div class="scope">
+        <canvas data-wave aria-hidden="true"></canvas>
+        <p class="status" data-status role="status" aria-live="polite"></p>
+      </div>
+
+      <dl class="stats" data-stats>
+        <div>
+          <dt>Tiếng đầu tiên</dt>
+          <dd data-ttfa>-</dd>
+        </div>
+        <div>
+          <dt>RTF</dt>
+          <dd data-rtf>-</dd>
+        </div>
+        <div>
+          <dt>Âm thanh</dt>
+          <dd data-dur>-</dd>
+        </div>
+      </dl>
+    </div>
+
+    <aside class="picker surface enter" aria-labelledby="picker-title">
+      <div class="picker-head">
+        <h2 id="picker-title" class="heading picker-title">Giọng đọc</h2>
+        <div class="regions" role="tablist" aria-label="Miền">
+          <button type="button" class="pill" role="tab" data-region="Bắc" aria-selected="true">Bắc</button>
+          <button type="button" class="pill" role="tab" data-region="Trung" aria-selected="false">Trung</button>
+          <button type="button" class="pill" role="tab" data-region="Nam" aria-selected="false">Nam</button>
+        </div>
+      </div>
+      <template data-star><Icon name="Star" size={14} /></template>
+      <div class="voice-list" data-voice-list role="radiogroup" aria-label="Chọn giọng">
+        {Array.from({ length: 6 }, () => <div class="voice skeleton" aria-hidden="true" />)}
+      </div>
+    </aside>
+  </div>
+</section>
+
+<script>
+  import { mountLab } from "../scripts/lab.ts";
+  mountLab(document.getElementById("lab")!);
+</script>
+
+<style>
+  .lab {
+    padding-block: var(--space-12) var(--space-20);
+  }
+
+  .intro {
+    max-width: 44rem;
+    margin-bottom: var(--space-8);
+  }
+
+  .title {
+    margin-top: var(--space-3);
+    font-size: var(--font-size-3xl);
+  }
+
+  .rule {
+    display: block;
+    width: min(240px, 40%);
+    height: 3px;
+    margin-top: var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--gradient-accent);
+    transform-origin: left;
+    animation: line-reveal var(--dur-enter) var(--ease-out) 120ms both;
+  }
+
+  .lead {
+    margin-top: var(--space-4);
+    max-width: 60ch;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-lg);
+    line-height: 1.55;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .composer {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-6);
+  }
+
+  .picker {
+    animation-delay: 60ms;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    max-height: 640px;
+    overflow: hidden;
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .field-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .count {
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text {
+    min-height: 132px;
+    padding: var(--space-4);
+    resize: vertical;
+    font-size: var(--font-size-lg);
+    line-height: 1.6;
+  }
+
+  .samples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  [data-speak] {
+    min-width: 132px;
+  }
+
+  [data-download][aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .scope {
+    position: relative;
+    height: 112px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    background:
+      radial-gradient(120% 140% at 50% 120%, var(--color-accent-soft), transparent 60%),
+      var(--color-bg-deep);
+    overflow: hidden;
+  }
+
+  .scope canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .status {
+    position: absolute;
+    left: var(--space-4);
+    bottom: var(--space-3);
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+  }
+
+  .status[data-tone="error"] {
+    color: var(--color-danger);
+  }
+
+  .status[data-tone="warn"] {
+    color: var(--color-warning);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .stats dt {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-subtle);
+  }
+
+  .stats dd {
+    margin-top: 2px;
+    font-family: var(--font-display);
+    font-size: var(--font-size-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .picker-head {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-5) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .picker-title {
+    font-size: var(--font-size-lg);
+  }
+
+  .regions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .voice-list {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    overflow-y: auto;
+  }
+
+  /* Voice rows are rendered by lab.ts, so they need :global(). */
+  .voice-list :global(.voice) {
+    appearance: none;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px var(--space-3);
+    align-items: center;
+    width: 100%;
+    padding: var(--space-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-base) var(--ease-out),
+      border-color var(--dur-base) var(--ease-out);
+  }
+
+  .voice-list :global(.voice:hover) {
+    background: var(--color-surface-hover);
+  }
+
+  .voice-list :global(.voice[aria-checked="true"]) {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    box-shadow: var(--shadow-glow);
+  }
+
+  .voice-list :global(.avatar) {
+    grid-row: span 2;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--gradient-accent-diagonal);
+    color: var(--color-text-inverse);
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+
+  .voice-list :global(.vname) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 600;
+  }
+
+  .voice-list :global(.vname svg) {
+    width: 14px;
+    height: 14px;
+    color: var(--color-warning);
+  }
+
+  .voice-list :global(.vmeta) {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+
+  .voice-list :global(.skeleton) {
+    height: 62px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(90deg, var(--color-surface-raised) 30%, var(--color-surface-hover) 50%, var(--color-surface-raised) 70%);
+    background-size: 300% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  .voice-list :global(.empty) {
+    padding: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+
+  @media (max-width: 899px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+    .picker {
+      max-height: 420px;
+    }
+  }
+
+  @media (max-width: 559px) {
+    .lab {
+      padding-block: var(--space-8) var(--space-12);
+    }
+    .composer {
+      padding: var(--space-4);
+    }
+    .actions .btn {
+      flex: 1 1 auto;
+    }
+  }
+</style>
